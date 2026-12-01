@@ -1,3 +1,7 @@
+## [1.5.1] - 2026-12-01
+
+- Use persistent local base-image and BuildKit cache on automatic staging deployments; refresh upstream base images on manual runs. Bound infrastructure clone and pre-deployment image builds. Preserve existing health and migration checks, and record end-to-end 300-second SLO including runner queue when available.
+
 ## [1.5.0] - 2026-11-14 (API Manager discovery)
 
 - MINOR: catálogo interno de rutas de Content protegido por JWT y alcance integrations.thirdparty.manage.
