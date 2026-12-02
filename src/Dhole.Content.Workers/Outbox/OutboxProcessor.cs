@@ -4,6 +4,7 @@ using CustomCodeFramework.Messaging.Outbox.Processing;
 using CustomCodeFramework.Redis.Streams.Abstractions;
 using CustomCodeFramework.Redis.Streams.Messages;
 using Dhole.Content.Persistence.DbContexts;
+using Dhole.Content.Persistence.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dhole.Content.Worker.Outbox;
@@ -39,7 +40,8 @@ internal sealed class OutboxProcessor(ServiceDbContext db, IRedisStreamPublisher
             catch (Exception ex)
             {
                 message.RetryCount++;
-                message.Status = OutboxMessageStatus.Failed;
+                message.Status = message.EventName == AnalyticsChange.EventName && message.RetryCount < 5
+                    ? OutboxMessageStatus.Pending : OutboxMessageStatus.Failed;
                 message.ErrorMessage = ex.Message;
                 failed++;
                 logger.LogError(ex, "Failed to publish Content outbox event {EventId} ({EventName}).", message.EventId, message.EventName);
@@ -52,6 +54,8 @@ internal sealed class OutboxProcessor(ServiceDbContext db, IRedisStreamPublisher
 
     private IReadOnlyCollection<string> ResolveStreamNames(string eventName)
     {
+        if (eventName == AnalyticsChange.EventName)
+            return [AnalyticsChange.ResolveStream(configuration)];
         if (eventName is "content.item.changed.v1" or "content.menu.changed.v1"
             or "content.setting.changed.v1")
             return ["dhole.content.realtime.v1"];
