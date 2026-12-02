@@ -1,3 +1,7 @@
+## [1.6.0] - 2026-12-02
+
+- Add opt-in Analytics change hints for content items, menus and campaigns. No raw content, marketing submissions, leads or consent payloads. Owner reconciliation, CI and staging pending.
+
 ## [1.5.3] - 2026-12-01
 
 - Offload staging image build and existing predeploy tests to GitHub-hosted CI, verify exact commit artifacts and retain existing host lease and runtime validation. Candidate only; production unchanged.

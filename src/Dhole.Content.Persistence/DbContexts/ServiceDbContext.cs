@@ -64,6 +64,7 @@ public sealed class ServiceDbContext(DbContextOptions<ServiceDbContext> options,
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         AppendRealtimeInvalidations();
+        AppendAnalyticsChanges();
         AddDomainEventsToOutbox();
         return base.SaveChangesAsync(cancellationToken);
     }
@@ -71,6 +72,7 @@ public sealed class ServiceDbContext(DbContextOptions<ServiceDbContext> options,
     public override int SaveChanges()
     {
         AppendRealtimeInvalidations();
+        AppendAnalyticsChanges();
         AddDomainEventsToOutbox();
         return base.SaveChanges();
     }
@@ -82,6 +84,27 @@ public sealed class ServiceDbContext(DbContextOptions<ServiceDbContext> options,
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ServiceDbContext).Assembly);
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new InboxMessageConfiguration());
+    }
+
+    private void AppendAnalyticsChanges()
+    {
+        if (!AnalyticsChange.IsEnabled(realtimeConfiguration)) return;
+        ChangeTracker.DetectChanges();
+        foreach (var entry in ChangeTracker.Entries()
+            .Where(x => x.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToArray())
+        {
+            var identity = entry.Entity switch
+            {
+                ContentItem x => ("item", x.Id),
+                NavigationMenu x => ("menu", x.Id),
+                MarketingCampaign x => ("campaign", x.Id),
+                _ => ("", Guid.Empty)
+            };
+            if (identity.Item2 == Guid.Empty) continue;
+            var action = entry.State == EntityState.Deleted ? "deleted" :
+                entry.State == EntityState.Added ? "created" : "updated";
+            OutboxMessages.Add(AnalyticsChange.Create(identity.Item1, identity.Item2, action, DateTimeOffset.UtcNow));
+        }
     }
 
     private void AppendRealtimeInvalidations()
