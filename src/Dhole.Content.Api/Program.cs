@@ -57,6 +57,7 @@ app.MapMarketingLeadEndpoints();
 app.MapMarketingConsentEndpoints();
 app.MapMeetingEndpoints();
 app.MapMarketingCampaignEndpoints();
+app.MapEmailSignatureEndpoints();
 app.MapSeoEndpoints();
 app.MapRedirectEndpoints();
 app.MapContentReviewEndpoints();
