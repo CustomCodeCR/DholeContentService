@@ -1,3 +1,7 @@
+## [2.0.0] - 2026-12-04 · DH-20261204-SIGNATURES-ONLY-2000
+
+- Breaking: retire legacy CMS endpoints and background work; persist corporate email signatures in PostgreSQL with optimistic revisions, audit and scoped realtime list invalidation. Historical data and code retained for rollback.
+
 ## [1.5.3] - 2026-12-01
 
 - Offload staging image build and existing predeploy tests to GitHub-hosted CI, verify exact commit artifacts and retain existing host lease and runtime validation. Candidate only; production unchanged.

@@ -38,6 +38,7 @@ public static class PersistenceServiceCollectionExtensions
         services.AddScoped<IMeetingTypeRepository, MeetingTypeRepository>();
         services.AddScoped<IMeetingRequestRepository, MeetingRequestRepository>();
         services.AddScoped<IMarketingCampaignRepository, MarketingCampaignRepository>();
+        services.AddScoped<IEmailSignatureRepository, EmailSignatureRepository>();
         services.AddScoped<ISeoRepository, SeoRepository>();
         services.AddScoped<IRedirectRepository, RedirectRepository>();
         services.AddScoped<IContentReviewRepository, ContentReviewRepository>();

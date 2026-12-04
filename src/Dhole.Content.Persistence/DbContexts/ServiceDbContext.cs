@@ -56,6 +56,7 @@ public sealed class ServiceDbContext(DbContextOptions<ServiceDbContext> options,
     public DbSet<MeetingType> MeetingTypes => Set<MeetingType>();
     public DbSet<MeetingRequest> MeetingRequests => Set<MeetingRequest>();
     public DbSet<MarketingCampaign> MarketingCampaigns => Set<MarketingCampaign>();
+    public DbSet<Dhole.Content.Domain.Signatures.EmailSignature> EmailSignatures => Set<Dhole.Content.Domain.Signatures.EmailSignature>();
     public DbSet<ContentRedirect> Redirects => Set<ContentRedirect>();
     public DbSet<ContentReview> ContentReviews => Set<ContentReview>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
@@ -94,9 +95,7 @@ public sealed class ServiceDbContext(DbContextOptions<ServiceDbContext> options,
         {
             var resource = entry.Entity switch
             {
-                ContentItem item => ("item", item.Id),
-                NavigationMenu item => ("menu", item.Id),
-                SiteSetting item => ("setting", item.Id),
+                Dhole.Content.Domain.Signatures.EmailSignature => ("signature-list", ContentRealtimeInvalidation.SignatureListId),
                 _ => ("", Guid.Empty)
             };
             if (resource.Item2 == Guid.Empty) continue;
