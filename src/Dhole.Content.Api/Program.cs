@@ -30,7 +30,7 @@ if (app.Environment.IsDevelopment()) app.UseCustomCodeSwagger();
 app.MapGet("/health", async (ServiceDbContext db, CancellationToken ct) =>
 {
     var healthy = false; try { healthy = await db.Database.CanConnectAsync(ct); } catch { }
-    return Results.Json(new { service = "DholeContentService", status = healthy ? "Healthy" : "Unhealthy", database = healthy ? "Connected" : "Unavailable", timestamp = DateTimeOffset.UtcNow }, statusCode: healthy ? 200 : 503);
+    return Results.Json(new { service = "DholeContentService", module = "email-signatures", version = typeof(EmailSignatureEndpoints).Assembly.GetName().Version?.ToString(3), status = healthy ? "Healthy" : "Unhealthy", database = healthy ? "Connected" : "Unavailable", timestamp = DateTimeOffset.UtcNow }, statusCode: healthy ? 200 : 503);
 }).AllowAnonymous();
 app.UseAuthentication();
 app.UseMiddleware<AuditExecutionContextMiddleware>();

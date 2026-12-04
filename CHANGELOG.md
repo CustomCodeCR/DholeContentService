@@ -1,3 +1,8 @@
+## [2.0.1] - 2026-12-04
+
+- Correct Docker image names to match Compose, recreate both Content processes, verify exact runtime image IDs, authenticated route availability and runtime module/version.
+- Preserve the production artifact verification and remove branch deletion from deployment.
+
 ## [2.0.0] - 2026-12-04 · DH-20261204-SIGNATURES-ONLY-2000
 
 - Breaking: retire legacy CMS endpoints and background work; persist corporate email signatures in PostgreSQL with optimistic revisions, audit and scoped realtime list invalidation. Historical data and code retained for rollback.
