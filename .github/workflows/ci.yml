@@ -18,6 +18,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Verify signature deployment contract
+        run: python3 tests/verify_signature_deployment.py
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
