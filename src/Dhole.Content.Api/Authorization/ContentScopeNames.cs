@@ -1,5 +1,6 @@
 namespace Dhole.Content.Api.Authorization;
 
+// Retained solely for compiling retired CMS source. Not a registered permission catalog.
 public static class ContentScopeNames
 {
     public const string View = "cms.view";
@@ -31,12 +32,6 @@ public static class ContentScopeNames
     public const string ReviewsSubmit = "cms.reviews.submit";
     public const string ReviewsApprove = "cms.reviews.approve";
 
-    public static IReadOnlyCollection<string> All =>
-    [
-        View, Create, Edit, Delete, Publish, MediaUpload, MediaDelete,
-        PagesEdit, NewsEdit, BannersEdit, SeoEdit, SettingsEdit,
-        NavigationEdit, CollectionsEdit, FormsView, FormsEdit, SubmissionsView,
-        LeadsView, LeadsEdit, MeetingsView, MeetingsEdit, CampaignsView, CampaignsEdit,
-        RedirectsEdit, ReviewsSubmit, ReviewsApprove,
-    ];
+    // Only the signature contract is advertised; legacy CMS routes are not mapped.
+    public static IReadOnlyCollection<string> All => SignatureScopeNames.All;
 }

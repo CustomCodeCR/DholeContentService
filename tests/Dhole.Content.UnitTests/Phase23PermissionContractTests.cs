@@ -3,22 +3,14 @@ using Xunit;
 
 namespace Dhole.Content.UnitTests;
 
-public sealed class Phase23PermissionContractTests
+public sealed class SignaturePermissionContractTests
 {
-    private static readonly string[] Required =
-    [
-        "cms.navigation.edit", "cms.collections.edit", "cms.forms.view", "cms.forms.edit",
-        "cms.submissions.view", "cms.leads.view", "cms.leads.edit", "cms.meetings.view",
-        "cms.meetings.edit", "cms.campaigns.view", "cms.campaigns.edit", "cms.redirects.edit",
-        "cms.reviews.submit", "cms.reviews.approve",
-    ];
-
     [Fact]
-    public void All_ContainsPhase23ScopesAndLegacyScopes()
+    public void ActiveContractContainsOnlySignaturePermissions()
     {
-        foreach (var scope in Required) Assert.Contains(scope, ContentScopeNames.All);
-        Assert.Contains(ContentScopeNames.View, ContentScopeNames.All);
-        Assert.Contains(ContentScopeNames.Edit, ContentScopeNames.All);
-        Assert.Contains(ContentScopeNames.Publish, ContentScopeNames.All);
+        var expected = new[] { "content.signatures.view", "content.signatures.create", "content.signatures.edit", "content.signatures.delete" };
+        Assert.Equal(expected.Order(), SignatureScopeNames.All.Order());
+        Assert.Equal(expected.Order(), ContentScopeNames.All.Order());
+        Assert.DoesNotContain(SignatureScopeNames.All, scope => scope.StartsWith("cms.", StringComparison.Ordinal));
     }
 }
