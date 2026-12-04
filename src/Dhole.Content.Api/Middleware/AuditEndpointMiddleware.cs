@@ -89,6 +89,7 @@ public sealed class AuditEndpointMiddleware(RequestDelegate next, ILogger<AuditE
     private static bool ShouldAudit(HttpContext context)
     {
         if (!context.Request.Path.StartsWithSegments("/api")) return false;
+        if (context.Request.Path.StartsWithSegments("/api/content/email-signatures")) return false;
         var path = context.Request.Path.Value ?? string.Empty;
         return !IgnoredPathPrefixes.Any(x => path.StartsWith(x, StringComparison.OrdinalIgnoreCase));
     }
