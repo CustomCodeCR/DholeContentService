@@ -3,17 +3,21 @@ name: Deploy Dhole Content - Staging
 on:
   push:
     branches: [develop]
+  pull_request:
+    branches: [develop]
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
   packages: read
 
 concurrency:
-  group: dhole-content-staging
+  group: dhole-content-staging-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
   cancel-in-progress: false
 
 env:
+  DHOLE_REFRESH_BASE_IMAGES: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
   COMPOSE_FILE: .dhole-system/deploy/docker-compose.services.yml
   COMPOSE_OVERRIDE: .dhole-system/deploy/docker-compose.staging.yml
   DHOLE_IMAGE_TAG: staging
@@ -21,12 +25,86 @@ env:
   COMPOSE_PROJECT: dhole-staging
 
 jobs:
-  deploy:
-    runs-on: [self-hosted, linux, x64, dhole]
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Load Dhole deployment infrastructure
+      - name: Build images
+        timeout-minutes: 3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
+          SHA_TAG="${GITHUB_SHA::12}"
+          docker build --pull --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" --secret id=github_token,env=GITHUB_TOKEN -f src/Dhole.Content.Api/Dockerfile -t dhole/content-api:staging -t "dhole/content-api:staging-$SHA_TAG" .
+          docker build --pull --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" --secret id=github_token,env=GITHUB_TOKEN -f src/Dhole.Content.Workers/Dockerfile -t dhole/content-workers:staging -t "dhole/content-workers:staging-$SHA_TAG" .
+      - name: Export exact staging images
+        run: |
+          set -euo pipefail
+          mkdir -p image-bundle
+          docker save "dhole/content-api:staging-${GITHUB_SHA::12}" "dhole/content-workers:staging-${GITHUB_SHA::12}" | gzip -1 > image-bundle/images.tar.gz
+          (cd image-bundle && sha256sum images.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: content-images-${{ github.sha }}-${{ github.run_id }}
+          path: image-bundle/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          overwrite: true
+  deploy:
+    if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: dhole-staging
+    steps:
+      - name: Acquire host deployment lease (shared)
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          lock_dir="$HOME/.local/state/dhole-deploy-locks"
+          mkdir -p "$lock_dir"
+          worker=$PPID
+          while [[ "$worker" -gt 1 && "$(ps -o comm= -p "$worker" | xargs)" != Runner.Worker ]]; do
+            worker="$(ps -o ppid= -p "$worker" | xargs)"
+            [[ "$worker" =~ ^[0-9]+$ ]] || exit 1
+          done
+          [[ "$worker" -gt 1 ]] || { echo "::error::Runner.Worker not found"; exit 1; }
+          worker_start="$(awk '{print $22}' "/proc/$worker/stat")"
+          lease_dir="$(mktemp -d "$RUNNER_TEMP/dhole-lease.XXXXXXXX")"
+          (
+            trap '' HUP
+            exec 9>"$lock_dir/host-infrastructure.lock"
+            flock -s -w 120 9 || exit 1
+            [[ "$(awk '{print $22}' "/proc/$worker/stat" 2>/dev/null)" == "$worker_start" ]] || exit 1
+            touch "$lease_dir/ready"
+            while [[ "$(awk '{print $22}' "/proc/$worker/stat" 2>/dev/null)" == "$worker_start" ]]; do sleep 1; done
+          ) </dev/null >"$lease_dir/keeper.log" 2>&1 &
+          keeper=$!
+          keeper_start="$(awk '{print $22}' "/proc/$keeper/stat")"
+          for attempt in $(seq 1 125); do
+            if [[ -f "$lease_dir/ready" ]] && kill -0 "$keeper" 2>/dev/null; then
+              printf 'DHOLE_DEPLOY_LEASE_PID=%s\nDHOLE_DEPLOY_LEASE_START=%s\nDHOLE_DEPLOY_LEASE_READY=%s\n' "$keeper" "$keeper_start" "$lease_dir/ready" >> "$GITHUB_ENV"
+              echo "Host deployment lease acquired (shared)"
+              exit 0
+            fi
+            kill -0 "$keeper" 2>/dev/null || break
+            sleep 1
+          done
+          echo "::error::Host deployment lease unavailable; no deployment performed"
+          kill "$keeper" 2>/dev/null || true
+          exit 1
+      - name: Record deploy start
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
+          echo "DHOLE_DEPLOY_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - name: Load Dhole deployment infrastructure
+        timeout-minutes: 1
+        run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           rm -rf .dhole-system
           git clone --depth 1 --branch master https://github.com/CustomCodeCR/DholeSystem.git .dhole-system
@@ -35,37 +113,85 @@ jobs:
           echo "DHOLE_ENV_FILE=$RUNNER_TEMP/dhole-env/.env.staging" >> "$GITHUB_ENV"
       - name: Verify staging server
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           command -v curl >/dev/null
           docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" config -q
-      - name: Build images
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download exact image
+        uses: actions/download-artifact@v4
+        timeout-minutes: 2
+        with:
+          name: content-images-${{ github.sha }}-${{ github.run_id }}
+          path: image-bundle
+      - name: Load verified staging images
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
-          SHA_TAG="${GITHUB_SHA::12}"
-          docker build --pull --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" --secret id=github_token,env=GITHUB_TOKEN -f src/Dhole.Content.Api/Dockerfile -t dhole/dhole-content:staging -t "dhole/dhole-content:staging-$SHA_TAG" .
-          docker build --pull --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" --secret id=github_token,env=GITHUB_TOKEN -f src/Dhole.Content.Workers/Dockerfile -t dhole/dhole-content-workers:staging -t "dhole/dhole-content-workers:staging-$SHA_TAG" .
+          (cd image-bundle && sha256sum -c SHA256SUMS)
+          docker load -i image-bundle/images.tar.gz
+          for image in dhole/content-api dhole/content-workers; do
+            exact="$image:staging-${GITHUB_SHA::12}"
+            docker image inspect "$exact" >/dev/null
+            docker tag "$exact" "$image:staging"
+            test "$(docker image inspect -f '{{.Id}}' "$image:staging")" = "$(docker image inspect -f '{{.Id}}' "$exact")"
+          done
+          rm -rf image-bundle
       - name: Deploy Content staging
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
-          CONTENT_SERVICE="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" config --services | grep -E "(^|-)content(-|$)" | head -1)"
-          test -n "$CONTENT_SERVICE"
+          CONTENT_SERVICE=content-api
           echo "CONTENT_SERVICE=$CONTENT_SERVICE" >> "$GITHUB_ENV"
-          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" up -d --no-deps --force-recreate --pull never "$CONTENT_SERVICE"
+          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["content-api"]["image"]=="dhole/content-api:staging"; assert s["content-workers"]["image"]=="dhole/content-workers:staging"'
+          docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" up -d --no-deps --force-recreate --pull never content-api content-workers
+          for service in content-api content-workers; do
+            cid="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps -q "$service")"
+            test -n "$cid"
+            test "$(docker inspect -f '{{.Image}}' "$cid")" = "$(docker image inspect -f '{{.Id}}' "dhole/$service:staging-${GITHUB_SHA::12}")"
+            test "$(docker inspect -f '{{.State.Running}}' "$cid")" = true
+          done
       - name: Verify Content API health
         run: |
+          [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
           CONTAINER_ID="$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps -q "$CONTENT_SERVICE")"
           test -n "$CONTAINER_ID"
           for attempt in $(seq 1 90); do
             if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER_ID" 2>/dev/null || true)" != "true" ]; then docker logs --tail 200 "$CONTAINER_ID" || true; exit 1; fi
             CONTENT_IP="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$CONTAINER_ID")"
-            if [ -n "$CONTENT_IP" ] && curl -fsS --max-time 2 "http://${CONTENT_IP}:8080/health" >/dev/null; then exit 0; fi
+            if [ -n "$CONTENT_IP" ] && curl -fsS --max-time 3 "http://${CONTENT_IP}:8080/health" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["module"]=="email-signatures"; assert d["version"]==json.load(open("version.json"))["version"]; assert d["database"]=="Connected"' 2>/dev/null; then
+              for method in GET POST; do
+                code="$(curl -sS --max-time 5 -X "$method" -o /dev/null -w '%{http_code}' "http://${CONTENT_IP}:8080/api/content/email-signatures")"
+                case "$code" in 401|403) ;; *) echo "::error::Signature route $method returned $code"; exit 1 ;; esac
+              done
+              for method in GET POST; do
+                code="$(curl -sS --max-time 5 -X "$method" -o /dev/null -w '%{http_code}' "http://127.0.0.1:18080/api/content/email-signatures")"
+                case "$code" in 401|403) ;; *) echo "::error::Gateway signature route $method returned $code"; exit 1 ;; esac
+              done
+              test "$(docker inspect -f '{{.State.Running}}' "$(docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_OVERRIDE" -p "$COMPOSE_PROJECT" ps -q content-workers)")" = true
+              exit 0
+            fi
             sleep 2
           done
           docker logs --tail 200 "$CONTAINER_ID" || true
           exit 1
-      - name: Cleanup old images
+      - name: Record 300 second deployment SLO
         if: always()
-        run: docker image prune -f
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_RESULT: ${{ job.status }}
+        shell: bash
+        run: |
+          set -eu
+          now=$(date +%s)
+          created=$(curl -fsS --max-time 5 -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["created_at"])' 2>/dev/null || true)
+          if [[ -n "$created" ]]; then
+            elapsed=$((now - $(date -d "$created" +%s)))
+            scope="workflow (includes queue)"
+          else
+            elapsed=$((now - ${DHOLE_DEPLOY_STARTED:-$now}))
+            scope="job only (workflow timestamp unavailable)"
+          fi
+          printf '### Deployment SLO\n- Result: %s\n- Elapsed: %ss (%s)\n- Target: <300s\n' "$JOB_RESULT" "$elapsed" "$scope" >> "$GITHUB_STEP_SUMMARY"
+          if (( elapsed >= 300 )); then echo "::warning::Deployment SLO exceeded: ${elapsed}s"; fi

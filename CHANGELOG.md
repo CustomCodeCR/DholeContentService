@@ -1,3 +1,11 @@
+## [2.0.1] - 2026-12-04
+
+- Deploy exact signature API and worker images, verify runtime version and route availability.
+
+## [2.0.0] - 2026-12-04
+
+- Replace legacy CMS runtime with corporate email signature management; retain historical database and source for recovery. Scoped realtime invalidation and paginated CRUD.
+
 ## [1.5.4] - 2026-12-01
 
 - Backport hosted exact-image builds, host lease, dedicated runner and SLO telemetry; remove automatic deletion of unrelated branches and per-deploy image pruning. Keep production readiness checks and business baseline unchanged.
