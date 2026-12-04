@@ -1,5 +1,6 @@
 namespace Dhole.Content.Api.Authorization;
 
+// Retained solely for compiling retired CMS source. Not a registered permission catalog.
 public static class ContentScopeNames
 {
     public const string View = "cms.view";
@@ -16,9 +17,5 @@ public static class ContentScopeNames
     public const string SettingsEdit = "cms.settings.edit";
 
     /// <summary>Complete scope contract exposed by the Content module.</summary>
-    public static IReadOnlyCollection<string> All =>
-    [
-        View, Create, Edit, Delete, Publish, MediaUpload, MediaDelete,
-        PagesEdit, NewsEdit, BannersEdit, SeoEdit, SettingsEdit,
-    ];
+    public static IReadOnlyCollection<string> All => SignatureScopeNames.All;
 }

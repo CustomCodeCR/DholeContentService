@@ -1,3 +1,7 @@
+## [3.0.0] - 2026-12-04
+
+- Require dedicated content.signatures CRUD scopes on the signature REST and realtime ACL endpoints. Legacy CMS scopes are no longer accepted by the active module.
+
 ## [2.0.1] - 2026-12-04
 
 - Deploy exact signature API and worker images, verify runtime version and route availability.
