@@ -12,6 +12,7 @@ public static class ContentRealtimeInvalidation
 {
     public const string ReleaseId = "rt-20261107-01";
     public const string Stream = "dhole.content.realtime.v1";
+    public static readonly Guid SignatureListId = Guid.Parse("00000000-0000-4000-8000-000000000066");
     private static long _lastMicrosecond;
 
     public static bool IsEnabled(IConfiguration? config) =>
@@ -25,6 +26,7 @@ public static class ContentRealtimeInvalidation
         "item" => "content.item.changed.v1",
         "menu" => "content.menu.changed.v1",
         "setting" => "content.setting.changed.v1",
+        "signature-list" => "content.signature-list.changed.v1",
         _ => throw new ArgumentException("Unapproved Content realtime resource.", nameof(kind))
     };
 
@@ -43,7 +45,7 @@ public static class ContentRealtimeInvalidation
     public static string Serialize(Guid eventId, Guid resourceId, string kind,
         long version, DateTimeOffset utc, string correlationId)
     {
-        if (eventId == Guid.Empty || resourceId == Guid.Empty || version <= 0 ||
+        if ((kind == "signature-list" && resourceId != SignatureListId) || eventId == Guid.Empty || resourceId == Guid.Empty || version <= 0 ||
             utc.Offset != TimeSpan.Zero || string.IsNullOrWhiteSpace(correlationId))
             throw new ArgumentException("Invalid realtime Content resource.");
         var eventType = EventType(kind);

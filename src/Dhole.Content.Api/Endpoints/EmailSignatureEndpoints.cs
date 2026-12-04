@@ -16,6 +16,7 @@ public static class EmailSignatureEndpoints
             .RequireScope(ContentScopeNames.View);
         group.MapGet("/", async (string? search, int? offset, int? limit, IQueryDispatcher dispatcher, CancellationToken ct) =>
             EndpointResults.Ok(await dispatcher.DispatchAsync(new BrowseEmailSignaturesQuery(search, offset ?? 0, limit ?? 50), ct)));
+        group.MapGet("/realtime-access", () => Results.Ok(new { allowed = true }));
         group.MapGet("/{id:guid}", async (Guid id, IQueryDispatcher dispatcher, HttpContext context, CancellationToken ct) =>
             ToResponse(await dispatcher.DispatchAsync(new GetEmailSignatureQuery(id), ct), context));
         group.MapPost("/", async (EmailSignatureWriteRequest request, ICommandDispatcher dispatcher, HttpContext context, CancellationToken ct) =>

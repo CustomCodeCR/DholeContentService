@@ -95,9 +95,7 @@ public sealed class ServiceDbContext(DbContextOptions<ServiceDbContext> options,
         {
             var resource = entry.Entity switch
             {
-                ContentItem item => ("item", item.Id),
-                NavigationMenu item => ("menu", item.Id),
-                SiteSetting item => ("setting", item.Id),
+                Dhole.Content.Domain.Signatures.EmailSignature => ("signature-list", ContentRealtimeInvalidation.SignatureListId),
                 _ => ("", Guid.Empty)
             };
             if (resource.Item2 == Guid.Empty) continue;

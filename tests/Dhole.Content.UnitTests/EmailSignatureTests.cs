@@ -34,6 +34,18 @@ public sealed class EmailSignatureTests
         Assert.Equal(3, signature.Revision);
     }
     [Fact]
+    public void SignatureListInvalidationIsMetadataOnlyAndUsesFixedAudience()
+    {
+        var id = Dhole.Content.Persistence.Messaging.ContentRealtimeInvalidation.SignatureListId;
+        var json = Dhole.Content.Persistence.Messaging.ContentRealtimeInvalidation.Serialize(Guid.NewGuid(), id,
+            "signature-list", 1, DateTimeOffset.UtcNow, "test");
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        Assert.Equal($"content:signature-list:{id:D}", doc.RootElement.GetProperty("audienceRef").GetString());
+        Assert.Equal("content.signature-list.changed.v1", doc.RootElement.GetProperty("eventType").GetString());
+        Assert.Throws<ArgumentException>(() => Dhole.Content.Persistence.Messaging.ContentRealtimeInvalidation.Serialize(
+            Guid.NewGuid(), Guid.NewGuid(), "signature-list", 1, DateTimeOffset.UtcNow, "test"));
+    }
+    [Fact]
     public void RevisionIsOptimisticConcurrencyToken()
     {
         var options = new DbContextOptionsBuilder<ServiceDbContext>().UseNpgsql("Host=localhost;Database=test;Username=test;Password=test").Options;
