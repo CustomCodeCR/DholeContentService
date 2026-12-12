@@ -1,3 +1,7 @@
+## [4.0.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Breaking: independent signature list, detail, create, edit, delete and realtime subscription scopes. Preserve existing list-view prerequisite on writes and subscriptions, optimistic revision checks and outbox events. Retired CMS endpoints remain disabled. Coordinated Auth and Web validation required.
+
 ## [3.0.0] - 2026-12-04
 
 - Require dedicated content.signatures CRUD scopes on the signature REST and realtime ACL endpoints. Legacy CMS scopes are no longer accepted by the active module.

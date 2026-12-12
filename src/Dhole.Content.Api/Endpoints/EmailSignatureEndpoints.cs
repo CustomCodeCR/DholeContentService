@@ -15,10 +15,13 @@ public static class EmailSignatureEndpoints
         var group = app.MapGroup("/api/content/email-signatures").WithTags("Corporate Email Signatures").RequireAuthorization()
             .RequireScope(SignatureScopeNames.View);
         group.MapGet("/", async (string? search, int? offset, int? limit, IQueryDispatcher dispatcher, CancellationToken ct) =>
-            EndpointResults.Ok(await dispatcher.DispatchAsync(new BrowseEmailSignaturesQuery(search, offset ?? 0, limit ?? 50), ct)));
-        group.MapGet("/realtime-access", () => Results.Ok(new { allowed = true }));
+            EndpointResults.Ok(await dispatcher.DispatchAsync(new BrowseEmailSignaturesQuery(search, offset ?? 0, limit ?? 50), ct)))
+            .RequireScope(SignatureScopeNames.View);
+        group.MapGet("/realtime-access", () => Results.Ok(new { allowed = true }))
+            .RequireScope(SignatureScopeNames.Subscribe);
         group.MapGet("/{id:guid}", async (Guid id, IQueryDispatcher dispatcher, HttpContext context, CancellationToken ct) =>
-            ToResponse(await dispatcher.DispatchAsync(new GetEmailSignatureQuery(id), ct), context));
+            ToResponse(await dispatcher.DispatchAsync(new GetEmailSignatureQuery(id), ct), context))
+            .RequireScope(SignatureScopeNames.ViewDetail);
         group.MapPost("/", async (EmailSignatureWriteRequest request, ICommandDispatcher dispatcher, HttpContext context, CancellationToken ct) =>
             await Mutate(async () => ToResponse(await dispatcher.DispatchAsync(new CreateEmailSignatureCommand(request, context.GetCurrentUserId()), ct), context)))
             .RequireScope(SignatureScopeNames.Create);
