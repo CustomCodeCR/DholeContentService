@@ -1,5 +1,7 @@
 ## [4.0.0] - 2026-12-12 (partial candidate; not deployable)
 
+- Batch 42: require Content-specific machine route inventory capability and explicit authentication; reject human, legacy, wildcard and conflicting subject claims. Preserve all six signature scopes, optimistic revisions and outbox behavior; retired CMS remains disabled. Included in the unpublished 4.0.0 breaking release; coordinated staging pending.
+
 - Breaking: independent signature list, detail, create, edit, delete and realtime subscription scopes. Preserve existing list-view prerequisite on writes and subscriptions, optimistic revision checks and outbox events. Retired CMS endpoints remain disabled. Coordinated Auth and Web validation required.
 
 ## [3.0.0] - 2026-12-04
