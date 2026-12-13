@@ -8,9 +8,10 @@ public sealed class SignaturePermissionContractTests
     [Fact]
     public void ActiveContractContainsOnlySignaturePermissions()
     {
-        var expected = new[] { "content.signatures.view", "content.signatures.create", "content.signatures.edit", "content.signatures.delete" };
+        var expected = new[] { "dhole.content.signatures.view", "dhole.content.signatures.view-detail",
+            "dhole.content.signatures.subscribe", "dhole.content.signatures.create", "dhole.content.signatures.edit", "dhole.content.signatures.delete" };
         Assert.Equal(expected.Order(), SignatureScopeNames.All.Order());
         Assert.Equal(expected.Order(), ContentScopeNames.All.Order());
-        Assert.DoesNotContain(SignatureScopeNames.All, scope => scope.StartsWith("cms.", StringComparison.Ordinal));
+        Assert.DoesNotContain(SignatureScopeNames.All, scope => scope.StartsWith("cms.", StringComparison.Ordinal) || scope.StartsWith("content.signatures.", StringComparison.Ordinal));
     }
 }

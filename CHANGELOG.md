@@ -1,3 +1,13 @@
+## [4.0.1] - 2026-12-13 (reconciliation candidate)
+
+- Retain master signature-only runtime, persisted signature repository, outbox and deployment history; preserve candidate six independent signature scopes, transactional audit and route inventory guards. Master code changes are already represented or superseded by the reviewed candidate. CI and coordinated staging pending.
+
+## [4.0.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Batch 42: require Content-specific machine route inventory capability and explicit authentication; reject human, legacy, wildcard and conflicting subject claims. Preserve all six signature scopes, optimistic revisions and outbox behavior; retired CMS remains disabled. Included in the unpublished 4.0.0 breaking release; coordinated staging pending.
+
+- Breaking: independent signature list, detail, create, edit, delete and realtime subscription scopes. Preserve existing list-view prerequisite on writes and subscriptions, optimistic revision checks and outbox events. Retired CMS endpoints remain disabled. Coordinated Auth and Web validation required.
+
 ## [3.0.0] - 2026-12-04
 
 - Require dedicated content.signatures CRUD scopes on the signature REST and realtime ACL endpoints. Legacy CMS scopes are no longer accepted by the active module.
@@ -10,6 +20,10 @@
 ## [2.0.0] - 2026-12-04 · DH-20261204-SIGNATURES-ONLY-2000
 
 - Breaking: retire legacy CMS endpoints and background work; persist corporate email signatures in PostgreSQL with optimistic revisions, audit and scoped realtime list invalidation. Historical data and code retained for rollback.
+
+## [1.5.4] - 2026-12-01
+
+- Backport hosted exact-image builds, host lease, dedicated runner and SLO telemetry; remove automatic deletion of unrelated branches and per-deploy image pruning. Keep production readiness checks and business baseline unchanged.
 
 ## [1.5.3] - 2026-12-01
 

@@ -1,0 +1,46 @@
+{
+  "status": "candidate",
+  "baseRoute": "/api/content/email-signatures",
+  "prerequisite": "dhole.content.signatures.view",
+  "endpoints": [
+    {
+      "method": "GET",
+      "relativeRoute": "/",
+      "scope": "dhole.content.signatures.view",
+      "previousScope": "content.signatures.view"
+    },
+    {
+      "method": "GET",
+      "relativeRoute": "/realtime-access",
+      "scope": "dhole.content.signatures.subscribe",
+      "previousScope": "content.signatures.view"
+    },
+    {
+      "method": "GET",
+      "relativeRoute": "/{id:guid}",
+      "scope": "dhole.content.signatures.view-detail",
+      "previousScope": "content.signatures.view"
+    },
+    {
+      "method": "POST",
+      "relativeRoute": "/",
+      "scope": "dhole.content.signatures.create",
+      "previousScope": "content.signatures.create"
+    },
+    {
+      "method": "PUT",
+      "relativeRoute": "/{id:guid}",
+      "scope": "dhole.content.signatures.edit",
+      "previousScope": "content.signatures.edit"
+    },
+    {
+      "method": "DELETE",
+      "relativeRoute": "/{id:guid}",
+      "scope": "dhole.content.signatures.delete",
+      "previousScope": "content.signatures.delete"
+    }
+  ],
+  "clientOnly": [
+    "Copy and PNG export use browser rendering; no independent server operation exists."
+  ]
+}
